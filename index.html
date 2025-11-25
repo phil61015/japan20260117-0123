@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026 日本滑雪之旅</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#F3F4F6">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .card-shadow { box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .nav-item.active { color: #3B82F6; }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <div id="app" class="flex flex-col h-full max-w-md mx-auto bg-white relative shadow-2xl h-full">
+
+        <header class="bg-white px-5 pt-12 pb-4 flex justify-between items-end z-10 sticky top-0 border-b border-gray-100">
+            <div>
+                <div class="text-xs text-blue-500 font-bold tracking-wider mb-1">JAPAN TRIP 2026</div>
+                <h1 class="text-2xl font-bold text-gray-900">{{ currentViewTitle }}</h1>
+            </div>
+            <div v-if="currentTab === 'home'" class="text-right">
+                <div class="text-xs text-gray-400">長野縣 白馬村</div>
+                <div class="text-lg font-medium text-gray-700 flex items-center justify-end gap-1">
+                    <span v-if="weather.hakuba">{{ weather.hakuba.temp }}°C</span>
+                    <span v-else>--</span>
+                    <i class="fa-solid fa-snowflake text-blue-300"></i>
+                </div>
+            </div>
+            <div v-if="currentTab === 'budget'" class="text-right">
+                <div class="text-xs text-gray-400">匯率設定</div>
+                <div class="flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                    <span>1 JPY =</span>
+                    <input type="number" v-model="rate" step="0.001" class="w-12 bg-transparent text-right font-bold outline-none">
+                    <span>TWD</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto hide-scrollbar bg-gray-50 pb-24">
+            
+            <div v-if="currentTab === 'home'" class="p-4 space-y-6">
+                
+                <div class="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
+                    <button v-for="(day, index) in days" :key="index" 
+                        @click="selectedDayIndex = index"
+                        :class="selectedDayIndex === index ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white text-gray-500 border border-gray-100'"
+                        class="flex-shrink-0 w-14 h-16 rounded-2xl flex flex-col items-center justify-center transition-all duration-300">
+                        <span class="text-xs font-medium">{{ formatDate(day.date, 'MM/DD') }}</span>
+                        <span class="text-sm font-bold mt-1">Day{{ index + 1 }}</span>
+                    </button>
+                </div>
+
+                <div class="space-y-4 animate-fade-in">
+                    <div class="flex justify-between items-center px-1">
+                        <h2 class="text-lg font-bold text-gray-800">{{ currentDay.title }}</h2>
+                        <span class="text-xs px-2 py-1 rounded-full bg-blue-50 text-blue-600 font-medium">{{ currentDay.location }}</span>
+                    </div>
+
+                    <div v-for="(item, idx) in currentDay.timeline" :key="idx" class="bg-white p-4 rounded-2xl card-shadow border-l-4" :class="getCategoryColor(item.type)">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase" :class="getCategoryBadge(item.type)">
+                                {{ item.time }}
+                            </span>
+                            <div class="flex gap-2">
+                                <button v-if="item.locationUrl" @click="openMap(item.locationUrl)" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-blue-500 hover:bg-blue-50 transition-colors">
+                                    <i class="fa-solid fa-location-arrow text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <h3 class="font-bold text-gray-800 text-lg mb-1">{{ item.title }}</h3>
+                        <p class="text-sm text-gray-500 leading-relaxed mb-3">{{ item.desc }}</p>
+                        
+                        <div v-if="item.tips && item.tips.length > 0" class="bg-yellow-50 border border-yellow-100 rounded-xl p-3 mt-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa-solid fa-lightbulb text-yellow-500 text-xs"></i>
+                                <span class="text-xs font-bold text-yellow-700">AI 導遊筆記</span>
+                            </div>
+                            <ul class="space-y-1">
+                                <li v-for="tip in item.tips" class="text-xs text-gray-700 flex items-start gap-1.5">
+                                    <span class="text-yellow-500 mt-0.5">•</span>
+                                    <span v-html="highlightText(tip)"></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'budget'" class="p-4 space-y-6">
+                <div class="bg-white p-5 rounded-3xl card-shadow sticky top-0 z-10">
+                    <div class="flex flex-col gap-4">
+                        <div class="relative">
+                            <label class="text-xs text-gray-400 font-bold ml-1">日幣 (JPY)</label>
+                            <input type="number" v-model="inputJPY" placeholder="0" class="w-full text-3xl font-bold border-b border-gray-200 py-2 focus:outline-none focus:border-blue-500 transition-colors">
+                            <span class="absolute right-0 bottom-3 text-gray-400 font-medium">¥</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <i class="fa-solid fa-arrow-down text-gray-300"></i>
+                            <div class="bg-blue-50 px-4 py-1 rounded-full text-blue-600 text-xs font-bold">
+                                約 NT$ {{ convertedTWD }}
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" v-model="inputNote" placeholder="輸入備註 (如: 晚餐)" class="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm focus:outline-none">
+                            <button @click="addExpense" class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 active:scale-95 transition-transform">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-gray-400 px-1">消費紀錄</h3>
+                    <div v-if="expenses.length === 0" class="text-center py-10 text-gray-300 text-sm">
+                        還沒有記帳資料<br>開始記錄你的旅程吧！
+                    </div>
+                    <div v-for="(exp, idx) in expenses" :key="idx" class="bg-white p-3 rounded-xl flex justify-between items-center border border-gray-100">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs">
+                                {{ idx + 1 }}
+                            </div>
+                            <div>
+                                <div class="font-bold text-gray-800">{{ exp.note || '未分類' }}</div>
+                                <div class="text-[10px] text-gray-400">{{ exp.date }}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-gray-800">¥{{ exp.amount }}</div>
+                            <div class="text-[10px] text-gray-400">NT$ {{ Math.round(exp.amount * rate) }}</div>
+                        </div>
+                        <button @click="removeExpense(idx)" class="ml-2 text-gray-300 hover:text-red-400 p-2">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-gray-800 text-white p-4 rounded-2xl flex justify-between items-center mt-4">
+                    <span class="text-sm font-medium">總支出</span>
+                    <div class="text-right">
+                        <div class="text-xl font-bold">¥{{ totalJPY }}</div>
+                        <div class="text-xs text-gray-400">約 NT$ {{ Math.round(totalJPY * rate) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'info'" class="p-4 space-y-6">
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-gray-400 px-1 uppercase">Flights</h3>
+                    <div class="bg-white p-5 rounded-2xl card-shadow relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-green-500"></div>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded">去程 1/17</span>
+                            <span class="font-mono font-bold text-gray-400">JX800</span>
+                        </div>
+                        <div class="flex justify-between items-center text-center">
+                            <div>
+                                <div class="text-2xl font-bold text-gray-800">08:25</div>
+                                <div class="text-xs text-gray-500">TPE T1</div>
+                            </div>
+                            <div class="flex-1 px-4 flex flex-col items-center">
+                                <i class="fa-solid fa-plane text-gray-300 transform rotate-90"></i>
+                                <span class="text-[10px] text-gray-400">3h 10m</span>
+                            </div>
+                            <div>
+                                <div class="text-2xl font-bold text-gray-800">12:35</div>
+                                <div class="text-xs text-gray-500">NRT T2</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl card-shadow relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">回程 1/23</span>
+                            <span class="font-mono font-bold text-gray-400">JX803</span>
+                        </div>
+                        <div class="flex justify-between items-center text-center">
+                            <div>
+                                <div class="text-2xl font-bold text-gray-800">15:40</div>
+                                <div class="text-xs text-gray-500">NRT T2</div>
+                            </div>
+                            <div class="flex-1 px-4 flex flex-col items-center">
+                                <i class="fa-solid fa-plane text-gray-300 transform rotate-90"></i>
+                                <span class="text-[10px] text-gray-400">4h 05m</span>
+                            </div>
+                            <div>
+                                <div class="text-2xl font-bold text-gray-800">18:45</div>
+                                <div class="text-xs text-gray-500">TPE T1</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-gray-400 px-1 uppercase">Hotels</h3>
+                    <div class="bg-white rounded-2xl card-shadow overflow-hidden">
+                        <div class="h-24 bg-gray-200 bg-cover bg-center" style="background-image: url('https://cf.bstatic.com/xdata/images/hotel/max1024x768/275323602.jpg?k=2f725350314417387399881676993181816666993181&o=');"></div>
+                        <div class="p-4">
+                            <h4 class="font-bold text-gray-800">Sonata House Hakuba</h4>
+                            <p class="text-xs text-gray-500 mb-3">1/17 - 1/20 (3 Nights)</p>
+                            <p class="text-xs text-gray-400 mb-4 line-clamp-2">829, 131 Hokujo, Hakuba, Kitaazumi District, Nagano</p>
+                            <button @click="openMap('https://www.google.com/maps/search/?api=1&query=Sonata+House+Hakuba')" class="w-full py-2 bg-gray-50 text-blue-600 text-sm font-bold rounded-xl hover:bg-blue-50 transition">
+                                <i class="fa-solid fa-map-location-dot mr-1"></i> 導航飯店
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl card-shadow overflow-hidden">
+                        <div class="h-24 bg-gray-200 bg-cover bg-center" style="background-image: url('https://cf.bstatic.com/xdata/images/hotel/max1024x768/193214878.jpg?k=3f2f53493f66666931&o=');"></div>
+                        <div class="p-4">
+                            <h4 class="font-bold text-gray-800">HOTEL HAMACHO TOKYO</h4>
+                            <p class="text-xs text-gray-500 mb-3">1/20 - 1/23 (3 Nights)</p>
+                            <p class="text-xs text-gray-400 mb-4 line-clamp-2">3 Chome-20-2 Nihonbashihamacho, Chuo City, Tokyo</p>
+                            <button @click="openMap('https://www.google.com/maps/search/?api=1&query=HOTEL+HAMACHO+TOKYO')" class="w-full py-2 bg-gray-50 text-blue-600 text-sm font-bold rounded-xl hover:bg-blue-50 transition">
+                                <i class="fa-solid fa-map-location-dot mr-1"></i> 導航飯店
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-red-50 rounded-2xl border border-red-100">
+                    <h3 class="text-red-800 font-bold mb-2 text-sm"><i class="fa-solid fa-triangle-exclamation mr-1"></i> 緊急聯絡</h3>
+                    <div class="flex gap-2">
+                        <a href="tel:110" class="flex-1 bg-white py-2 rounded-lg text-center text-sm font-bold text-red-600 shadow-sm">警察 110</a>
+                        <a href="tel:119" class="flex-1 bg-white py-2 rounded-lg text-center text-sm font-bold text-red-600 shadow-sm">救護 119</a>
+                    </div>
+                </div>
+            </div>
+            
+        </main>
+
+        <nav class="bg-white border-t border-gray-200 px-6 py-3 flex justify-between items-center safe-bottom z-20">
+            <button @click="currentTab = 'home'" :class="currentTab === 'home' ? 'text-blue-600' : 'text-gray-300'" class="flex flex-col items-center gap-1 w-16 transition-colors">
+                <i class="fa-solid fa-calendar-days text-xl"></i>
+                <span class="text-[10px] font-medium">行程</span>
+            </button>
+            <button @click="currentTab = 'budget'" :class="currentTab === 'budget' ? 'text-blue-600' : 'text-gray-300'" class="flex flex-col items-center gap-1 w-16 transition-colors">
+                <i class="fa-solid fa-wallet text-xl"></i>
+                <span class="text-[10px] font-medium">記帳</span>
+            </button>
+            <button @click="currentTab = 'info'" :class="currentTab === 'info' ? 'text-blue-600' : 'text-gray-300'" class="flex flex-col items-center gap-1 w-16 transition-colors">
+                <i class="fa-solid fa-suitcase text-xl"></i>
+                <span class="text-[10px] font-medium">資訊</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    currentTab: 'home',
+                    selectedDayIndex: 0,
+                    rate: 0.22, // 預設匯率
+                    inputJPY: '',
+                    inputNote: '',
+                    weather: {
+                        hakuba: null,
+                        tokyo: null
+                    },
+                    expenses: JSON.parse(localStorage.getItem('trip_expenses') || '[]'),
+                    days: [
+                        {
+                            date: '2026-01-17',
+                            title: '前往白馬',
+                            location: '長野',
+                            timeline: [
+                                { type: 'transport', time: '12:35', title: '抵達 NRT 機場', desc: '辦理入境、領取行李。前往入境大廳尋找包車司機。', locationUrl: null },
+                                { type: 'transport', time: '13:30', title: '包車前往白馬', desc: '預計車程 4-5 小時，中間會停靠休息站。', tips: ['記得在休息站買點零食和水', '準備暈車藥'] },
+                                { type: 'hotel', time: '18:30', title: '入住 Sonata House', desc: 'Check-in 休息', locationUrl: 'https://maps.app.goo.gl/HakubaSonata' },
+                                { type: 'food', time: '19:30', title: '超市採買晚餐', desc: '前往附近的超市購買這幾天的早餐食材與今晚晚餐。', tips: ['必買：信州蘋果汁', '推薦：當地牛奶與優格'], locationUrl: 'https://www.google.com/maps/search/supermarket+near+Sonata+House+Hakuba' }
+                            ]
+                        },
+                        {
+                            date: '2026-01-18',
+                            title: '滑雪 Day 1',
+                            location: '白馬',
+                            timeline: [
+                                { type: 'activity', time: '09:00', title: '全日滑雪', desc: '教練接送前往雪場。', tips: ['記得攜帶纜車票卡', '塗抹防曬'] },
+                                { type: 'food', time: '12:00', title: '雪場午餐', desc: '自行在雪場餐廳用餐。', tips: ['推薦：炸豬排咖哩', '人多時建議 11:30 先吃'] },
+                                { type: 'food', time: '18:30', title: 'Echoland 晚餐', desc: '前往 Echoland 街道尋找家庭餐廳。', locationUrl: 'https://www.google.com/maps/search/Echoland+Hakuba+Restaurants', tips: ['推薦：Mocking Bird (居酒屋)', '推薦：Sounds Like Cafe (西式)', '那邊選擇很多，不用太擔心'] }
+                            ]
+                        },
+                        {
+                            date: '2026-01-19',
+                            title: '滑雪 Day 2',
+                            location: '白馬',
+                            timeline: [
+                                { type: 'activity', time: '09:00', title: '全日滑雪', desc: '繼續精進技術！', tips: ['第二天肌肉會痠痛，記得暖身'] },
+                                { type: 'food', time: '18:30', title: '教練聚餐', desc: '與教練共進晚餐。需提早預訂。', locationUrl: 'https://www.google.com/maps/search/Hakuba+Restaurants', tips: ['推薦名店：菊依屋 (Kikyo-ya) 吃壽司蕎麥麵', '推薦名店：深山 (Miyama) 吃信州牛燒肉', '重要：請住宿櫃台幫忙打電話預約'] }
+                            ]
+                        },
+                        {
+                            date: '2026-01-20',
+                            title: '移動日 & 購物',
+                            location: '東京',
+                            timeline: [
+                                { type: 'transport', time: '10:00', title: '退房 & 移動', desc: '搭計程車至白馬站前巴士站 (7mins)。' },
+                                { type: 'transport', time: '10:25', title: '巴士往長野', desc: '10:25 發車 - 11:45 抵達長野車站東口。' },
+                                { type: 'food', time: '11:45', title: '長野午餐', desc: '長野車站內或周邊用餐。', tips: ['必吃：信州蕎麥麵', '站內 MIDORI 商場有很多選擇'] },
+                                { type: 'transport', time: '13:23', title: '新幹線往東京', desc: 'JR 北陸新幹線 - 14:58 抵達東京站。轉乘電車至濱町。' },
+                                { type: 'hotel', time: '16:00', title: 'Check-in 濱町飯店', desc: 'HOTEL HAMACHO TOKYO', locationUrl: 'https://maps.app.goo.gl/HamachoHotel' },
+                                { type: 'activity', time: '17:00', title: '錦糸町大採購', desc: '搭計程車或地鐵至錦糸町 (Kinshicho)。這裡有一站購足的完美商場！', locationUrl: 'https://maps.app.goo.gl/ArcakitKinshicho', tips: ['Arcakit商場：UNIQLO(巨型店), GU, 無印良品, DAISO', '北口：唐吉軻德 (24H營業)', '這行程最順，不用擔心百貨關門'] },
+                                { type: 'food', time: '20:00', title: '晚餐', desc: '可在錦糸町或回濱町/人形町附近吃。', tips: ['錦糸町車站旁有很多燒肉店和居酒屋'] }
+                            ]
+                        },
+                        {
+                            date: '2026-01-21',
+                            title: '東京獨旅',
+                            location: '東京',
+                            timeline: [
+                                { type: 'activity', time: '09:00', title: '獨旅時光', desc: '請選擇一條你喜歡的路線：', tips: ['A案 文青：清澄白河咖啡街 (Blue Bottle) + 現代美術館 (離飯店走路可達)', 'B案 經典：淺草雷門 + 晴空塔 (地鐵淺草線直達)', 'C案 潮流：澀谷 Scramble Square + 原宿貓街'] },
+                                { type: 'activity', time: '15:00', title: '自由探索', desc: '享受一個人的東京街道。', tips: ['記得帶行動電源', '隨時用 Google Maps 找附近評價 4.0 以上的咖啡廳'] },
+                                { type: 'food', time: '19:00', title: '大合體晚餐', desc: '月島文字燒街 (Tsukishima Monja St.)', locationUrl: 'https://www.google.com/maps/search/Tsukishima+Monja+Street', tips: ['大家一起煎文字燒超好玩', '從飯店搭計程車過去很近', '推薦店家：Monja Kura (蔵) 或 Iroha (いろは)'] }
+                            ]
+                        },
+                        {
+                            date: '2026-01-22',
+                            title: '迪士尼海洋',
+                            location: '舞濱',
+                            timeline: [
+                                { type: 'transport', time: '07:30', title: '出發迪士尼', desc: '前往 DisneySea。', tips: ['建議早起，盡量在 8:30 前抵達排隊安檢', '確認票券已存入 App'] },
+                                { type: 'activity', time: '09:00', title: 'DisneySea', desc: '夢幻的一天開始！', tips: ['必玩：Fantasy Springs 新園區', '必看：晚間港灣秀', '必吃：三眼怪麻糬'] }
+                            ]
+                        },
+                        {
+                            date: '2026-01-23',
+                            title: '返台',
+                            location: '成田',
+                            timeline: [
+                                { type: 'transport', time: '10:00', title: '退房', desc: '整理行李，準備前往機場。' },
+                                { type: 'transport', time: '12:00', title: '抵達機場', desc: '15:40 飛機，建議 13:00 前抵達 NRT 第二航廈。', tips: ['最後伴手禮採買 (Fa-So-La)', '免稅店買東京香蕉/薯條三兄弟'] },
+                                { type: 'transport', time: '15:40', title: '起飛 JX803', desc: '再見東京！18:45 抵達台北。' }
+                            ]
+                        }
+                    ]
+                }
+            },
+            computed: {
+                currentDay() {
+                    return this.days[this.selectedDayIndex];
+                },
+                currentViewTitle() {
+                    if (this.currentTab === 'home') return '每日行程';
+                    if (this.currentTab === 'budget') return '旅遊記帳';
+                    if (this.currentTab === 'info') return '旅程資訊';
+                    return '';
+                },
+                convertedTWD() {
+                    if (!this.inputJPY) return 0;
+                    return Math.round(this.inputJPY * this.rate);
+                },
+                totalJPY() {
+                    return this.expenses.reduce((sum, item) => sum + Number(item.amount), 0);
+                }
+            },
+            methods: {
+                getCategoryColor(type) {
+                    const map = {
+                        transport: 'border-blue-500',
+                        food: 'border-orange-500',
+                        hotel: 'border-purple-500',
+                        activity: 'border-green-500'
+                    };
+                    return map[type] || 'border-gray-300';
+                },
+                getCategoryBadge(type) {
+                    const map = {
+                        transport: 'bg-blue-100 text-blue-600',
+                        food: 'bg-orange-100 text-orange-600',
+                        hotel: 'bg-purple-100 text-purple-600',
+                        activity: 'bg-green-100 text-green-600'
+                    };
+                    return map[type] || 'bg-gray-100';
+                },
+                formatDate(dateStr, format) {
+                    const d = new Date(dateStr);
+                    return `${d.getMonth() + 1}/${d.getDate()}`;
+                },
+                highlightText(text) {
+                    // 簡單的亮顯邏輯
+                    return text.replace(/(必吃|必買|推薦|重要)/g, '<span class="font-bold text-red-500">$1</span>');
+                },
+                openMap(url) {
+                    if(url) window.open(url, '_blank');
+                },
+                addExpense() {
+                    if (!this.inputJPY) return;
+                    const newExp = {
+                        amount: this.inputJPY,
+                        note: this.inputNote,
+                        date: new Date().toLocaleDateString()
+                    };
+                    this.expenses.unshift(newExp);
+                    this.saveExpenses();
+                    this.inputJPY = '';
+                    this.inputNote = '';
+                },
+                removeExpense(index) {
+                    if(confirm('確定刪除此筆紀錄？')) {
+                        this.expenses.splice(index, 1);
+                        this.saveExpenses();
+                    }
+                },
+                saveExpenses() {
+                    localStorage.setItem('trip_expenses', JSON.stringify(this.expenses));
+                },
+                async fetchWeather() {
+                    // 這裡使用 Open-Meteo API (無需 Key)
+                    // Hakuba: 36.6982, 137.8619
+                    // Tokyo: 35.6895, 139.6917
+                    try {
+                        const resHakuba = await fetch('https://api.open-meteo.com/v1/forecast?latitude=36.6982&longitude=137.8619&current_weather=true');
+                        const dataHakuba = await resHakuba.json();
+                        this.weather.hakuba = { temp: dataHakuba.current_weather.temperature };
+                        
+                        // 簡單邏輯：如果是前幾天顯示白馬，後幾天可以擴充顯示東京
+                    } catch (e) {
+                        console.log('Weather fetch failed', e);
+                    }
+                }
+            },
+            mounted() {
+                this.fetchWeather();
+                
+                // 自動切換到今天的日期 (如果旅程中)
+                const today = new Date().toISOString().split('T')[0];
+                const idx = this.days.findIndex(d => d.date === today);
+                if (idx !== -1) this.selectedDayIndex = idx;
+            }
+        });
+    </script>
+</body>
+</html>
